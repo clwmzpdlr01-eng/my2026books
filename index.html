@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2026 Reading Journey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #162B42;
+      --slate: #223B54;
+      --steel: #35536E;
+      --dusty-blue: #4B6E8C;
+      --sky: #8EB8DC;
+      --sky-light: #A7C7E7;
+      --cream: #F4EFE4;
+      --paper: #FBF8F1;
+      --burgundy: #8B2B28;
+      --wine: #6E2C30;
+      --ink: #1A212B;
+      --muted: #5A6674;
+      --duration: 7800ms;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0D1722;
+      font-family: 'Noto Serif KR', serif;
+      font-variant-numeric: lining-nums tabular-nums;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .story-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 430px;
+      max-height: 900px;
+      background: var(--navy);
+      overflow: hidden;
+      box-shadow: 0 32px 100px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (min-width: 500px) {
+      .story-shell {
+        height: 94vh;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+    }
+
+    #snowCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 22;
+      opacity: 0.78;
+    }
+
+    .story-shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 23;
+      opacity: 0.03;
+      background-image: radial-gradient(#fff 0.6px, transparent 0.6px);
+      background-size: 5px 5px;
+    }
+
+    /* 상단 스토리 진행 바 */
+    .progress-bar-wrap {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      gap: 4px;
+      z-index: 40;
+    }
+
+    .progress-seg {
+      flex: 1;
+      height: 2.5px;
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill { width: 0%; height: 100%; background: #FBF8F1; border-radius: 99px; }
+    .progress-seg.done .progress-fill { width: 100%; }
+    .progress-seg.active .progress-fill { animation: fillBar var(--duration) linear forwards; }
+
+    @keyframes fillBar {
+      from { width: 0%; }
+      to { width: 100%; }
+    }
+
+    /* 상단 HUD */
+    .top-hud {
+      position: absolute;
+      top: 23px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 45;
+      pointer-events: none;
+    }
+    .hud-label {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(251, 248, 241, 0.9);
+    }
+
+    .bgm-btn {
+      pointer-events: auto;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      background: rgba(22, 43, 66, 0.35);
+      backdrop-filter: blur(6px);
+      color: #FBF8F1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .bgm-btn svg { width: 13px; height: 13px; }
+    .bgm-btn.playing { animation: spinSlow 6s linear infinite; }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .tap-zone { position: absolute; top: 56px; bottom: 0; z-index: 30; }
+    .tap-prev { left: 0; width: 32%; }
+    .tap-next { right: 0; width: 68%; }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+      overflow: hidden;
+    }
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 10;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.6s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .slide.active .reveal { opacity: 1; transform: translateY(0); }
+    .slide.active .d1 { transition-delay: 0.08s; }
+    .slide.active .d2 { transition-delay: 0.18s; }
+    .slide.active .d3 { transition-delay: 0.28s; }
+
+    .pad-slide {
+      padding: 58px 24px 28px;
+      justify-content: space-between;
+    }
+
+    /* 배경 컬러 팔레트 */
+    .grad-sky {
+      background: linear-gradient(180deg, #2B5B8A 0%, #588FC2 30%, #C9D9E5 50%, #F4EFE4 66%, #F4EFE4 100%);
+      color: var(--ink);
+    }
+    .bg-navy { background: var(--navy); color: var(--cream); }
+    .bg-slate { background: var(--slate); color: var(--cream); }
+    .bg-wine { background: var(--wine); color: var(--cream); }
+    .bg-dusty-blue { background: var(--dusty-blue); color: var(--cream); }
+    .bg-steel { background: var(--steel); color: var(--cream); }
+    .bg-burgundy { background: var(--burgundy); color: var(--paper); }
+
+    .eyebrow {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      color: rgba(251, 248, 241, 0.78);
+      margin-bottom: 5px;
+    }
+
+    .h-title {
+      font-family: 'Noto Serif KR', serif;
+      font-size: 23px;
+      font-weight: 700;
+      line-height: 1.38;
+      letter-spacing: -0.025em;
+      color: #FBF8F1;
+    }
+
+    .footer-note {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(251, 248, 241, 0.65);
+      text-align: center;
+    }
+    .grad-sky .footer-note { color: rgba(22, 43, 66, 0.62); }
+
+    .num {
+      font-family: 'Playfair Display', serif;
+      font-variant-numeric: lining-nums tabular-nums;
+      line-height: 1;
+    }
+
+    /* ========================================
+       P1: 표지 — 아날로그 겨울 엽서 스타일
+    ======================================== */
+    .p1-top-meta {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: rgba(251, 248, 241, 0.88);
+      text-align: center;
+    }
+
+    .postcard {
+      position: relative;
+      margin: auto 0;
+      padding: 26px 22px 30px;
+      background: var(--paper);
+      border: 1px solid rgba(22, 43, 66, 0.22);
+      outline: 1px dashed rgba(22, 43, 66, 0.26);
+      outline-offset: -8px;
+      box-shadow: 0 22px 50px rgba(22, 43, 66, 0.16);
+    }
+
+    .pc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 26px;
+    }
+
+    .pc-from {
+      font-size: 11px;
+      line-height: 1.7;
+      color: var(--muted);
+      letter-spacing: 0.01em;
+    }
+    .pc-from b {
+      display: block;
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 12px;
+      color: var(--navy);
+      margin-bottom: 2px;
+    }
+
+    .pc-stamp-area {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .pc-postmark {
+      position: absolute;
+      left: -36px;
+      top: 6px;
+      width: 48px;
+      height: 48px;
+      border: 1px solid rgba(139, 43, 40, 0.55);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Playfair Display', serif;
+      font-size: 8px;
+      line-height: 1.2;
+      color: rgba(139, 43, 40, 0.72);
+      transform: rotate(-14deg);
+      pointer-events: none;
+    }
+    .pc-stamp {
+      width: 52px;
+      height: 64px;
+      background: var(--cream);
+      border: 1.5px dotted rgba(22, 43, 66, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--navy);
+    }
+    .pc-stamp span {
+      font-family: 'Playfair Display', serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .pc-stamp small {
+      font-size: 8.5px;
+      color: var(--burgundy);
+      font-weight: 700;
+    }
+
+    .pc-body {
+      border-top: 1px solid rgba(22, 43, 66, 0.14);
+      padding-top: 26px;
+      text-align: center;
+    }
+    .pc-kicker {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 11.5px;
+      letter-spacing: 0.14em;
+      color: var(--burgundy);
+      margin-bottom: 10px;
+    }
+    .pc-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.02;
+      color: var(--navy);
+      letter-spacing: -0.02em;
+    }
+    .pc-title i {
+      display: block;
+      font-weight: 600;
+      color: var(--burgundy);
+      margin-top: 2px;
+    }
+    .pc-copy {
+      margin-top: 20px;
+      font-size: 12.5px;
+      line-height: 1.8;
+      color: #364150;
+    }
+
+    .pc-lines {
+      margin-top: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pc-line {
+      height: 1px;
+      background: rgba(22, 43, 66, 0.14);
+    }
+    .pc-meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .p1-start {
+      position: relative;
+      z-index: 50;
+      width: 100%;
+      padding: 15px 20px;
+      border: 1px solid var(--navy);
+      background: var(--navy);
+      color: var(--cream);
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    /* ========================================
+       P2: 연간 총결산 (딥 네이비)
+    ======================================== */
+    .p2-card {
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid rgba(251, 248, 241, 0.2);
+      padding: 26px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+    }
+    .p2-hero {
+      border-bottom: 1.5px solid var(--navy);
+      padding-bottom: 22px;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    .p2-num { font-size: 100px; font-weight: 700; color: var(--navy); }
+    .p2-unit {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      margin-top: 8px;
+      color: var(--burgundy);
+    }
+    .p2-badge {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 5px 12px;
+      border-radius: 99px;
+      background: rgba(139, 43, 40, 0.1);
+      color: var(--burgundy);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .p2-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0;
+      border-bottom: 1px solid rgba(22, 43, 66, 0.14);
+    }
+    .p2-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .p2-lbl { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .p2-val { font-size: 27px; font-weight: 700; color: var(--ink); }
+
+    /* ========================================
+       P3: 책 탑 161cm (미드나잇 슬레이트)
+    ======================================== */
+    .p3-stage {
+      height: 390px;
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 8px;
+      margin: 10px 0;
+      position: relative;
+      border-bottom: 1.5px solid rgba(244, 239, 228, 0.55);
+      flex-shrink: 0;
+    }
+    .ruler-col {
+      height: 100%;
+      width: 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 0 10px 0 0;
+      font-family: 'Playfair Display', serif;
+      font-size: 10.5px;
+      color: rgba(244, 239, 228, 0.65);
+      border-right: 1px solid rgba(244, 239, 228, 0.28);
+      text-align: right;
+    }
+    .spine-tower {
+      width: 150px;
+      height: 80.5%;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 2px;
+    }
+    .spine {
+      flex: 1;
+      border-radius: 1.5px;
+      margin: 0 auto;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .slide.active .spine { opacity: 1; transform: translateY(0); }
+    .compare-col {
+      width: 96px;
+      height: 82.5%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .compare-bar {
+      width: 42px;
+      height: 100%;
+      border: 1.5px dashed rgba(167, 199, 231, 0.72);
+      border-bottom: none;
+      background: rgba(167, 199, 231, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      writing-mode: vertical-rl;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--sky-light);
+    }
+    .height-line {
+      position: absolute;
+      left: 44px;
+      right: 0;
+      bottom: 82.5%;
+      border-top: 1px dashed rgba(167, 199, 231, 0.8);
+      pointer-events: none;
+    }
+    .p3-bottom { display: flex; justify-content: space-between; align-items: baseline; }
+    .p3-big { font-size: 46px; font-weight: 700; color: var(--sky-light); }
+
+    /* ========================================
+       P4: 월별 독서량 (더스티 와인)
+    ======================================== */
+    .p4-wrap { display: flex; flex-direction: column; gap: 12px; }
+    .m-card {
+      background: var(--paper);
+      color: var(--ink);
+      padding: 18px 16px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22);
+    }
+    .m-list { display: flex; flex-direction: column; gap: 9px; }
+    .m-row { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+    .m-name { width: 34px; color: var(--muted); font-weight: 500; }
+    .m-track { flex: 1; height: 11px; background: rgba(22, 43, 66, 0.08); overflow: hidden; }
+    .m-fill { height: 100%; width: 0%; background: var(--navy); transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+    .m-fill.best { background: var(--burgundy); }
+    .m-num { width: 24px; text-align: right; font-weight: 700; color: var(--ink); }
+    .p4-note {
+      background: rgba(251, 248, 241, 0.14);
+      border-left: 3px solid var(--paper);
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: rgba(251, 248, 241, 0.94);
+    }
+    .p4-note b { color: #FFFFFF; }
+
+    /* ========================================
+       P5: 장르별 비중 (더스티 블루)
+    ======================================== */
+    .genre-stack { flex: 1; display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+    .g-block {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      color: var(--cream);
+      border-radius: 2px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+    }
+    .g-name { font-size: 13.5px; font-weight: 600; }
+    .g-pct { font-size: 29px; font-weight: 700; }
+
+    /* ========================================
+       P6: 별점 분포 (뮤트 스틸 블루 & 3단 구성)
+    ======================================== */
+    .p6-wrap { display: flex; flex-direction: column; gap: 12px; margin: auto 0; }
+    .r-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .r-stat-card {
+      background: rgba(251, 248, 241, 0.1);
+      border: 1px solid rgba(251, 248, 241, 0.22);
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .r-stat-lbl { font-size: 11px; color: rgba(251, 248, 241, 0.72); margin-bottom: 6px; }
+    .r-stat-val { font-size: 28px; font-weight: 700; color: #FBF8F1; }
+    .r-stat-sub { font-size: 10px; color: var(--sky-light); margin-top: 5px; }
+    .r-box {
+      background: rgba(22, 43, 66, 0.32);
+      border: 1px solid rgba(251, 248, 241, 0.18);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .r-row { display: flex; align-items: center; gap: 10px; }
+    .r-lbl { width: 52px; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: rgba(251, 248, 241, 0.8); }
+    .r-star { font-size: 11px; color: rgba(167, 199, 231, 0.75); }
+    .r-track { flex: 1; height: 12px; background: rgba(251, 248, 241, 0.12); overflow: hidden; }
+    .r-fill { height: 100%; width: 0%; background: var(--sky); transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+    .r-cnt { width: 58px; text-align: right; font-size: 12px; color: rgba(251, 248, 241, 0.82); }
+    .r-cnt span { font-size: 10px; color: rgba(251, 248, 241, 0.55); margin-left: 2px; }
+    .r-row.top .r-fill { background: var(--paper); }
+    .r-row.top .r-lbl, .r-row.top .r-cnt, .r-row.top .r-star { color: #FFFFFF; font-weight: 700; }
+    .p6-note {
+      background: rgba(251, 248, 241, 0.1);
+      border-left: 3px solid var(--sky-light);
+      padding: 13px 14px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: rgba(251, 248, 241, 0.92);
+    }
+    .p6-note b { color: #FFFFFF; }
+
+    /* ========================================
+       P7: 올해의 책 어워드 (딥 버건디)
+    ======================================== */
+    .award-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin: 12px 0; }
+    .award-item {
+      background: var(--paper);
+      color: var(--ink);
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.24);
+    }
+    .award-img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--navy); display: block; }
+    .award-meta { display: flex; flex-direction: column; gap: 2px; }
+    .award-tag { font-size: 10px; font-weight: 700; color: var(--burgundy); }
+    .award-name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+    .award-desc { font-size: 10px; color: var(--muted); }
+
+    /* ========================================
+       P8: 폴라로이드 트리 (딥 네이비 단색)
+    ======================================== */
+    .tree-canvas { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; }
+    .tree-row { display: flex; justify-content: center; gap: 7px; }
+    .pol { background: #FBF8F1; padding: 4px 4px 9px; width: 62px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4); transform: rotate(var(--r, 0deg)); }
+    .pol img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; background: var(--navy); }
+    .p8-title { font-family: 'Playfair Display', serif; font-style: italic; font-size: 32px; color: var(--sky-light); text-align: center; line-height: 1.05; }
+
+    /* ========================================
+       P9: 올해의 문장 (실제 코멘트 6개 — 엔딩)
+    ======================================== */
+    .q-list { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; margin: 10px 0; }
+    .q-card {
+      background: var(--paper);
+      color: var(--ink);
+      padding: 10px 13px;
+      border-left: 3.5px solid var(--sky);
+      font-size: 11px;
+      line-height: 1.56;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+    }
+    .q-card.red { border-left-color: var(--burgundy); }
+    .q-card.blue { border-left-color: var(--dusty-blue); }
+    .q-from { display: block; margin-top: 4px; font-size: 10px; color: var(--muted); text-align: right; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="story-shell" id="shell">
+    <canvas id="snowCanvas"></canvas>
+
+    <div class="progress-bar-wrap" id="progressBars"></div>
+
+    <div class="top-hud">
+      <div class="hud-label" id="hudLabel">Cover · 01 / 09</div>
+      <button class="bgm-btn" id="bgmBtn" aria-label="BGM toggle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 18V5l12-2v13"></path>
+          <circle cx="6" cy="18" r="3"></circle>
+          <circle cx="18" cy="16" r="3"></circle>
+        </svg>
+      </button>
+    </div>
+
+    <div class="tap-zone tap-prev" id="tapPrev"></div>
+    <div class="tap-zone tap-next" id="tapNext"></div>
+
+    <!-- P1: 표지 (아날로그 겨울 엽서) -->
+    <section class="slide pad-slide grad-sky active" data-chapter="Cover">
+      <div class="p1-top-meta reveal d1">Winter Reading Postcard · 2026</div>
+
+      <div class="postcard reveal d2">
+        <div class="pc-header">
+          <div class="pc-from">
+            <b>To. 2027 Me</b>
+            Jan — Dec 2026<br/>
+            90 Books Archived
+          </div>
+          <div class="pc-stamp-area">
+            <div class="pc-postmark">
+              <span>BUSAN</span>
+              <span>DEC 26</span>
+            </div>
+            <div class="pc-stamp">
+              <span>2026</span>
+              <small>90 권</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="pc-body">
+          <div class="pc-kicker">ANNUAL READING ARCHIVE</div>
+          <h1 class="pc-title">
+            Reading<br/>
+            <i>Recap.</i>
+          </h1>
+          <p class="pc-copy">
+            올 한 해, 책장 너머로 떠난<br/>
+            90권의 기록을 한 장의 엽서에 담았습니다.
+          </p>
+        </div>
+
+        <div class="pc-lines">
+          <div class="pc-line"></div>
+          <div class="pc-meta-row">
+            <span>From. My Bookshelf</span>
+            <span>No. 01 — 90</span>
+          </div>
+        </div>
+      </div>
+
+      <button class="p1-start reveal d3" id="startBtn">Open 2026 Archive →</button>
+    </section>
+
+    <!-- P2: 연간 요약 -->
+    <section class="slide pad-slide bg-navy" data-chapter="Summary">
+      <div class="reveal d1">
+        <div class="eyebrow">02 · Annual Totals</div>
+        <h2 class="h-title">한 해 동안 쌓아 올린<br/>90권의 독서 기록</h2>
+      </div>
+
+      <div class="p2-card reveal d2">
+        <div class="p2-hero">
+          <div class="p2-num num">90</div>
+          <div class="p2-unit">BOOKS READ IN 2026</div>
+          <div class="p2-badge">2024·2025년 80권 돌파 · 인생 최다 기록</div>
+        </div>
+        <div class="p2-row"><span class="p2-lbl">추정 총 페이지</span><span class="p2-val num">24,800p</span></div>
+        <div class="p2-row"><span class="p2-lbl">평균 별점</span><span class="p2-val num">3.62</span></div>
+        <div class="p2-row"><span class="p2-lbl">월평균 독서량</span><span class="p2-val num">7.5</span></div>
+      </div>
+
+      <div class="footer-note reveal d3">2026.01.01 — 2026.12.31</div>
+    </section>
+
+    <!-- P3: 24,800쪽 기준 약 161cm 책 탑 -->
+    <section class="slide pad-slide bg-slate" data-chapter="Height">
+      <div class="reveal d1">
+        <div class="eyebrow">03 · Book Tower</div>
+        <h2 class="h-title">24,800쪽을 쌓으면<br/>어느 정도 높이일까</h2>
+      </div>
+
+      <div class="p3-stage reveal d2">
+        <div class="height-line"></div>
+        <div class="ruler-col">
+          <span>200</span><span>150</span><span>100</span><span>50</span><span>0cm</span>
+        </div>
+        <div class="spine-tower" id="spineTower"></div>
+        <div class="compare-col">
+          <div class="compare-bar">성인 평균 약 165cm</div>
+        </div>
+      </div>
+
+      <div class="p3-bottom reveal d3">
+        <div style="font-size:12px; line-height:1.6; opacity:0.86;">100쪽당 약 0.65cm 기준<br/>성인 평균 키와 거의 같은 높이</div>
+        <div class="p3-big num">161cm</div>
+      </div>
+    </section>
+
+    <!-- P4: 월별 독서량 + 동화책 카드 -->
+    <section class="slide pad-slide bg-wine" data-chapter="Calendar">
+      <div class="reveal d1">
+        <div class="eyebrow">04 · Monthly Pace</div>
+        <h2 class="h-title">가장 뜨거웠던 달,<br/>7월의 14권</h2>
+      </div>
+
+      <div class="p4-wrap reveal d2">
+        <div class="m-card">
+          <div class="m-list" id="monthList"></div>
+        </div>
+        <div class="p4-note">
+          <b>7월의 독서 포인트</b> · 짧은 호흡으로 깊이 빠져드는 <b>동화책</b>을 유독 많이 읽은 한 달이었어요.
+        </div>
+      </div>
+
+      <div class="footer-note reveal d3">Best Season · Summer (35 Books)</div>
+    </section>
+
+    <!-- P5: 장르 비중 -->
+    <section class="slide pad-slide bg-dusty-blue" data-chapter="Genre">
+      <div class="reveal d1">
+        <div class="eyebrow">05 · Taste Spectrum</div>
+        <h2 class="h-title">올해 가장 많이 펼친<br/>장르별 독서 비중</h2>
+      </div>
+
+      <div class="genre-stack reveal d2" id="genreStack"></div>
+
+      <div class="footer-note reveal d3">Literature · Essay · Faith · Poetry · Arts</div>
+    </section>
+
+    <!-- P6: 별점 분포 (실제 시트 87권 기준) -->
+    <section class="slide pad-slide bg-steel" data-chapter="Ratings">
+      <div class="reveal d1">
+        <div class="eyebrow">06 · Star Rating</div>
+        <h2 class="h-title">솔직하고 단정한<br/>별점 분포</h2>
+      </div>
+
+      <div class="p6-wrap reveal d2">
+        <div class="r-stats">
+          <div class="r-stat-card">
+            <div class="r-stat-lbl">평균 별점</div>
+            <div class="r-stat-val num">3.62</div>
+            <div class="r-stat-sub">87권 기준 (미기입 3권)</div>
+          </div>
+          <div class="r-stat-card">
+            <div class="r-stat-lbl">4.0점 이상</div>
+            <div class="r-stat-val num">30권</div>
+            <div class="r-stat-sub">전체의 34%</div>
+          </div>
+        </div>
+
+        <div class="r-box" id="ratingGrid"></div>
+
+        <div class="p6-note">
+          <b>3.5점이 가장 많았어요</b> · 34권이 3.5점을 받았고,<br/>
+          5.0점 만점은 단 <b>2권</b>뿐인 솔직한 기록입니다.
+        </div>
+      </div>
+
+      <div class="footer-note reveal d3">Total Rated · 87 Books</div>
+    </section>
+
+    <!-- P7: 올해의 책 어워드 -->
+    <section class="slide pad-slide bg-burgundy" data-chapter="Awards">
+      <div class="reveal d1">
+        <div class="eyebrow">07 · Awards</div>
+        <h2 class="h-title">가장 오래 기억에 남은<br/>2026 올해의 책</h2>
+      </div>
+
+      <div class="award-grid reveal d2">
+        <div class="award-item">
+          <img class="award-img" src="https://contents.kyobobook.co.kr/sih/filters:format(webp)/fit-in/800x1146/pdt/4808949190020.jpg" alt="모모" />
+          <div class="award-meta">
+            <div class="award-tag">5.0 · 재독 역주행</div>
+            <div class="award-name">모모</div>
+            <div class="award-desc">4점에서 5점으로 상승</div>
+          </div>
+        </div>
+        <div class="award-item">
+          <img class="award-img" src="https://contents.kyobobook.co.kr/sih/fit-in/400x0/pdt/9788932403359.jpg?t=2996499" alt="로빈슨 크루소" />
+          <div class="award-meta">
+            <div class="award-tag">5.0 · 올해의 고전</div>
+            <div class="award-name">로빈슨 크루소</div>
+            <div class="award-desc">을유문화사</div>
+          </div>
+        </div>
+        <div class="award-item">
+          <img class="award-img" src="https://image.yes24.com/goods/118616223/XL" alt="메피스토" />
+          <div class="award-meta">
+            <div class="award-tag">4.5 · 최고의 동화</div>
+            <div class="award-name">메피스토</div>
+            <div class="award-desc">비룡소</div>
+          </div>
+        </div>
+        <div class="award-item">
+          <img class="award-img" src="https://contents.kyobobook.co.kr/sih/fit-in/300x0/pdt/9791169096010.jpg" alt="미쳤대도 여자야구" />
+          <div class="award-meta">
+            <div class="award-tag">4.5 · 과몰입 입덕</div>
+            <div class="award-name">미쳤대도 여자야구</div>
+            <div class="award-desc">펀딩 참여 완료</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-note reveal d3">Selected 4 Favorites</div>
+    </section>
+
+    <!-- P8: 폴라로이드 트리 -->
+    <section class="slide pad-slide bg-navy" data-chapter="Tree">
+      <div class="reveal d1" style="text-align:center;">
+        <div class="eyebrow">08 · Visual Archive</div>
+      </div>
+
+      <div class="tree-canvas reveal d2" id="polaroidTree"></div>
+
+      <div class="p8-title reveal d3">Reading<br/>Journey</div>
+    </section>
+
+    <!-- P9: 올해의 문장 (확정된 6개 실제 코멘트 · 최종 엔딩) -->
+    <section class="slide pad-slide bg-navy" data-chapter="Notes">
+      <div class="reveal d1">
+        <div class="eyebrow">09 · Marginalia</div>
+        <h2 class="h-title">다시 꺼내 보는<br/>올해의 문장들</h2>
+      </div>
+
+      <div class="q-list reveal d2">
+        <div class="q-card red">
+          “읽었던 동화책 중에 가장 좋았다. 천국을 가면 가장 좋아했던 존재로 살게 되려나. 나는 너의 모습으로 너는 나의 모습으로”
+          <span class="q-from">메피스토</span>
+        </div>
+        <div class="q-card">
+          “내가 사랑하는 여자야구는 이런 사람들이 이런 역사를 써내려가는 것이고, 다행히 같은 시대에 태어나 동참할 수 있다는 것만으로도 행복감을 준다.”
+          <span class="q-from">미쳤대도 여자야구</span>
+        </div>
+        <div class="q-card blue">
+          “한 생명의 허기를 책임지고 살아가는 인생에 대해 생각해 본 적이 없었다. 어머니의 칼자국은 그런 것이다.”
+          <span class="q-from">칼자국</span>
+        </div>
+        <div class="q-card red">
+          “모두가 사랑스러울 순 없는 소설이지만, 나는 어쩐지 그들을 이해하고 싶다. 품어주고 싶다. 나는 순례할머니를 닮고 싶기 때문이다.”
+          <span class="q-from">순례 주택</span>
+        </div>
+        <div class="q-card">
+          “속삭이며 자기 이야기를 늘어놓고 나는 그 이야기에 공감하고 마음을 내놓게 되면 이 세상에 사랑스럽지 않은 사람은 없을 것이야”
+          <span class="q-from">소란한 속삭임</span>
+        </div>
+        <div class="q-card blue">
+          “종교에서 믿음이라는 단어가 대신 재회라는 말로 운영될 수 있는 건, 상실이 그만큼 인간을 끈질기게 만들 수도 있다는 뜻이겠지”
+          <span class="q-from">만조를 기다리며</span>
+        </div>
+      </div>
+
+      <div class="footer-note reveal d3">2026 Reading Log · End</div>
+    </section>
+  </div>
+
+  <script>
+    const monthlyCounts = [8, 7, 3, 4, 8, 6, 14, 11, 10, 6, 5, 8];
+    const genres = [
+      { name: '소설 · 문학', pct: 48, flex: 4.8, color: '#162B42' },
+      { name: '에세이 · 인문', pct: 20, flex: 2.2, color: '#8B2B28' },
+      { name: '신앙 · 철학', pct: 12, flex: 1.5, color: '#223B54' },
+      { name: '시 · 동화 · 그림책', pct: 11, flex: 1.4, color: '#35536E' },
+      { name: '예술 · 과학 · 스포츠', pct: 9, flex: 1.2, color: '#6E2C30' },
+    ];
+    const ratings = [
+      { lbl: '5.0', cnt: 2, pct: 6 },
+      { lbl: '4.5', cnt: 2, pct: 6 },
+      { lbl: '4.0', cnt: 26, pct: 76 },
+      { lbl: '3.5', cnt: 34, pct: 100 },
+      { lbl: '3.0', cnt: 14, pct: 41 },
+      { lbl: '≤2.5', cnt: 6, pct: 18 },
+    ];
+
+    const treeRows = [
+      [{ u: 'https://contents.kyobobook.co.kr/sih/filters:format(webp)/fit-in/800x1146/pdt/4808949190020.jpg', r: '-2deg' }],
+      [
+        { u: 'https://contents.kyobobook.co.kr/sih/fit-in/400x0/pdt/9788932403359.jpg?t=2996499', r: '-4deg' },
+        { u: 'https://image.yes24.com/goods/118616223/XL', r: '3deg' },
+      ],
+      [
+        { u: 'https://contents.kyobobook.co.kr/sih/fit-in/400x0/pdt/9788954618373.jpg?t=2996499', r: '-3deg' },
+        { u: 'https://image.yes24.com/goods/164510819/XL', r: '2deg' },
+        { u: 'https://image.yes24.com/goods/150534670/XL', r: '-2deg' },
+      ],
+      [
+        { u: 'https://image.yes24.com/goods/183187905/XL', r: '3deg' },
+        { u: 'https://image.yes24.com/goods/171569426/XL', r: '-3deg' },
+        { u: 'https://image.yes24.com/momo/TopCate59/MidCate07/5867346.jpg', r: '2deg' },
+        { u: 'https://image.yes24.com/goods/189052201/XL', r: '-4deg' },
+      ],
+      [
+        { u: 'https://image.yes24.com/goods/166684287/XL', r: '-3deg' },
+        { u: 'https://image.yes24.com/goods/113446865/XL', r: '2deg' },
+        { u: 'https://contents.kyobobook.co.kr/sih/fit-in/300x0/pdt/9791169096010.jpg', r: '-2deg' },
+      ],
+    ];
+
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const progressWrap = document.getElementById('progressBars');
+    const hudLabel = document.getElementById('hudLabel');
+    const bgmBtn = document.getElementById('bgmBtn');
+    const shell = document.getElementById('shell');
+
+    slides.forEach(() => {
+      const seg = document.createElement('div');
+      seg.className = 'progress-seg';
+      seg.innerHTML = '<div class="progress-fill"></div>';
+      progressWrap.appendChild(seg);
+    });
+    const segs = Array.from(progressWrap.children);
+
+    // P3 스파인 탑
+    const spineColors = ['#F4EFE4', '#8B2B28', '#8EB8DC', '#4B6E8C', '#A7C7E7', '#6E2C30'];
+    const spineTower = document.getElementById('spineTower');
+    for (let i = 0; i < 26; i++) {
+      const sp = document.createElement('div');
+      sp.className = 'spine';
+      sp.style.width = (78 + ((i * 7) % 22)) + '%';
+      sp.style.background = spineColors[i % spineColors.length];
+      sp.style.transitionDelay = (i * 22) + 'ms';
+      spineTower.appendChild(sp);
+    }
+
+    // P4 월별
+    const monthList = document.getElementById('monthList');
+    const maxM = Math.max(...monthlyCounts);
+    monthlyCounts.forEach((cnt, idx) => {
+      const row = document.createElement('div');
+      row.className = 'm-row';
+      row.innerHTML = `
+        <span class="m-name">${String(idx + 1).padStart(2, '0')}월</span>
+        <div class="m-track"><div class="m-fill ${cnt === maxM ? 'best' : ''}" data-w="${Math.round((cnt / maxM) * 100)}"></div></div>
+        <span class="m-num num">${cnt}</span>
+      `;
+      monthList.appendChild(row);
+    });
+
+    // P5 장르
+    const genreStack = document.getElementById('genreStack');
+    genres.forEach(g => {
+      const div = document.createElement('div');
+      div.className = 'g-block';
+      div.style.flex = g.flex;
+      div.style.background = g.color;
+      div.innerHTML = `<span class="g-name">${g.name}</span><span class="g-pct num">${g.pct}%</span>`;
+      genreStack.appendChild(div);
+    });
+
+    // P6 별점 (권수 + 비율% 함께 표시)
+    const totalRated = ratings.reduce((sum, r) => sum + r.cnt, 0);
+    const ratingGrid = document.getElementById('ratingGrid');
+    ratings.forEach(r => {
+      const share = Math.round((r.cnt / totalRated) * 100);
+      const row = document.createElement('div');
+      row.className = 'r-row' + (r.lbl === '3.5' ? ' top' : '');
+      row.innerHTML = `
+        <span class="r-lbl num"><span class="r-star">★</span>${r.lbl}</span>
+        <div class="r-track"><div class="r-fill" data-w="${r.pct}"></div></div>
+        <span class="r-cnt num">${r.cnt}<span>(${share}%)</span></span>
+      `;
+      ratingGrid.appendChild(row);
+    });
+
+    // P8 폴라로이드 트리
+    const treeEl = document.getElementById('polaroidTree');
+    const starWrap = document.createElement('div');
+    starWrap.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="#FBF8F1"><polygon points="12,1 14.8,8.8 23,9.2 16.5,14.5 18.8,22.5 12,17.8 5.2,22.5 7.5,14.5 1,9.2 9.2,8.8"/></svg>`;
+    treeEl.appendChild(starWrap);
+
+    treeRows.forEach(rowItems => {
+      const row = document.createElement('div');
+      row.className = 'tree-row';
+      rowItems.forEach(item => {
+        const p = document.createElement('div');
+        p.className = 'pol';
+        p.style.setProperty('--r', item.r);
+        p.innerHTML = `<img src="${item.u}" alt="" />`;
+        row.appendChild(p);
+      });
+      treeEl.appendChild(row);
+    });
+
+    // 슬라이드 컨트롤
+    let current = 0;
+    let timer = null;
+    const DURATION = 7800;
+
+    function showSlide(idx) {
+      if (idx < 0) idx = 0;
+      if (idx >= slides.length) idx = slides.length - 1;
+      current = idx;
+
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+
+      segs.forEach((seg, i) => {
+        seg.className = 'progress-seg';
+        const fill = seg.querySelector('.progress-fill');
+        fill.style.animation = 'none';
+        void fill.offsetWidth;
+        fill.style.animation = '';
+        if (i < idx) seg.classList.add('done');
+        if (i === idx) seg.classList.add('active');
+      });
+
+      hudLabel.textContent = `${slides[idx].dataset.chapter} · ${String(idx + 1).padStart(2, '0')} / ${slides.length}`;
+
+      if (idx === 3) {
+        document.querySelectorAll('.m-fill').forEach(el => {
+          el.style.width = '0%';
+          requestAnimationFrame(() => { el.style.width = el.dataset.w + '%'; });
+        });
+      }
+      if (idx === 5) {
+        document.querySelectorAll('.r-fill').forEach(el => {
+          el.style.width = '0%';
+          requestAnimationFrame(() => { el.style.width = el.dataset.w + '%'; });
+        });
+      }
+
+      clearTimeout(timer);
+      if (idx < slides.length - 1) {
+        timer = setTimeout(() => showSlide(current + 1), DURATION);
+      }
+    }
+
+    document.getElementById('tapPrev').addEventListener('click', () => showSlide(current - 1));
+    document.getElementById('tapNext').addEventListener('click', () => {
+      if (current < slides.length - 1) showSlide(current + 1);
+    });
+    document.getElementById('startBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      startBgm();
+      showSlide(1);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') showSlide(current + 1);
+      if (e.key === 'ArrowLeft') showSlide(current - 1);
+    });
+
+    // BGM
+    let audioCtx = null, bgmPlaying = false, bgmInterval = null, step = 0;
+    const melody = [
+      659.25, 659.25, 659.25, 0, 659.25, 659.25, 659.25, 0,
+      659.25, 783.99, 523.25, 587.33, 659.25, 0, 0, 0,
+      698.46, 698.46, 698.46, 698.46, 698.46, 659.25, 659.25, 659.25,
+      659.25, 587.33, 587.33, 659.25, 587.33, 0, 783.99, 0
+    ];
+
+    function playNote(freq) {
+      if (!audioCtx || freq === 0) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.05, audioCtx.currentTime + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.32);
+    }
+
+    function startBgm() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (bgmPlaying) return;
+      bgmPlaying = true;
+      bgmBtn.classList.add('playing');
+      bgmInterval = setInterval(() => {
+        playNote(melody[step % melody.length]);
+        step++;
+      }, 250);
+    }
+
+    function stopBgm() {
+      bgmPlaying = false;
+      clearInterval(bgmInterval);
+      bgmBtn.classList.remove('playing');
+    }
+
+    bgmBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (bgmPlaying) stopBgm(); else startBgm();
+    });
+
+    // 눈 내리는 효과
+    const canvas = document.getElementById('snowCanvas');
+    const ctx = canvas.getContext('2d');
+    let flakes = [], t = 0;
+
+    function initSnow() {
+      canvas.width = shell.clientWidth;
+      canvas.height = shell.clientHeight;
+      flakes = Array.from({ length: 56 }, () => {
+        const layer = Math.random();
+        return {
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: layer < 0.5 ? 1.1 : layer < 0.85 ? 2.0 : 3.0,
+          vy: layer < 0.5 ? 0.3 : layer < 0.85 ? 0.65 : 1.0,
+          amp: layer < 0.5 ? 0.25 : layer < 0.85 ? 0.55 : 1.0,
+          phase: Math.random() * Math.PI * 2,
+          alpha: layer < 0.5 ? 0.32 : layer < 0.85 ? 0.58 : 0.82,
+        };
+      });
+    }
+    window.addEventListener('resize', initSnow);
+    initSnow();
+
+    function drawSnow() {
+      t += 0.012;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      flakes.forEach(f => {
+        f.y += f.vy;
+        f.x += Math.sin(t + f.phase) * f.amp;
+        if (f.y > canvas.height + 6) {
+          f.y = -6;
+          f.x = Math.random() * canvas.width;
+        }
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 253, 248, ${f.alpha})`;
+        ctx.fill();
+      });
+      requestAnimationFrame(drawSnow);
+    }
+    drawSnow();
+
+    showSlide(0);
+  </script>
+</body>
+</html>
